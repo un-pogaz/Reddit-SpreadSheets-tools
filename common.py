@@ -1,11 +1,14 @@
-import re
 import json
+import re
 from collections import defaultdict
+from datetime import datetime
 from functools import cache
 
+import markdownify
 import requests as _requests
+from lxml import html
 
-from google_api_client import HttpError, SpreadSheetsClient, SpreadSheets
+from google_api_client import HttpError, SpreadSheets, SpreadSheetsClient
 
 # load configuration file
 with open('config.json', 'rt', encoding='utf-8') as f:
@@ -200,8 +203,6 @@ class PostEntry():
     DATETIME_FORMAT = '%m/%d/%Y'
     
     def __init__(self, post_item: dict):
-        from datetime import datetime
-        
         permalink = ''
         test_url = post_item.get('url_overridden_by_dest', '')
         lst_test = [
@@ -658,9 +659,7 @@ def read_subreddit(
         
         if source_files:
             run_animation.extra = 'reading source files...'
-            src_tbl = []
-            for file in source_files:
-                src_tbl.extend(read_json(file).get('data', {}).get('children', []))
+            src_tbl = parse_source_files(source_files)
             run_animation.extra = ''
         
         while loop:
@@ -930,3 +929,56 @@ def get_comics() -> list[str]:
             continue
         rslt.append(r[0])
     return rslt
+
+
+def read_source(source: str) -> list:
+    try:
+        return load_json(source).get('data', {}).get('children', [])
+    except Exception:
+        pass
+    
+    rslt = []
+    for post in html.fromstring(source).xpath('//shreddit-post'):
+        data = {}
+        cand = {'kind': post.attrib['id'][:2], 'data': data}
+        
+        data['name'] = post.attrib['id']
+        data['id'] = post.attrib['id'][3:]
+        data['subreddit'] = post.attrib['subreddit-name']
+        data['domain'] = post.attrib['domain']
+        data['subreddit_name_prefixed'] = post.attrib['subreddit-prefixed-name']
+        data['url'] = post.attrib['content-href']
+        data['permalink'] = post.attrib['permalink']
+        data['author'] = post.attrib['author']
+        data['title'] = post.attrib['post-title']
+        data['created'] = created = int(datetime.fromisoformat(post.attrib['created-timestamp']).timestamp())
+        data['created_utc'] = created
+        data['over_18'] = 'nsfw' in post.attrib
+        
+        data['link_flair_text'] = ''.join(post.xpath('.//shreddit-post-flair//text()')).strip()
+        
+        if 'is-crosspost' in post.attrib:
+            data['permalink'] = data['url']
+        
+        try:
+            div = post.xpath('.//shreddit-post-text-body/a/div/div')[0]
+        except Exception:
+            data['selftext_html'] = ''
+            data['selftext'] = ''
+        else:
+            data['selftext_html'] = selftext_html = html.tostring(div).decode('utf-8')
+            data['selftext'] = markdownify.markdownify(selftext_html)
+        
+        rslt.append(cand)
+        
+    return rslt
+
+
+
+def parse_source_files(source_files: list[str]) -> list:
+    rslt = []
+    for file in source_files:
+        with open(file, 'rt') as f:
+            rslt.extend(read_source(f.read()))
+    return rslt
+
