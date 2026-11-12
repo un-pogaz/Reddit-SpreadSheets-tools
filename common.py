@@ -954,6 +954,8 @@ def read_source(source: str) -> list:
         data['created'] = created = int(datetime.fromisoformat(post.attrib['created-timestamp']).timestamp())
         data['created_utc'] = created
         data['over_18'] = 'nsfw' in post.attrib
+        data['post_type'] = post_type = post.attrib['post-type']
+        data['poll_data'] = True if post_type == 'poll' else False
         
         data['link_flair_text'] = ''.join(post.xpath('.//shreddit-post-flair//text()')).strip()
         
