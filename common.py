@@ -965,8 +965,8 @@ def read_source(source: str) -> list:
         try:
             div = post.xpath('.//shreddit-post-text-body/a/div/div')[0]
         except Exception:
-            data['selftext_html'] = ''
-            data['selftext'] = ''
+            data['selftext_html'] = 'selftext'
+            data['selftext'] = 'selftext'
         else:
             data['selftext_html'] = selftext_html = html.tostring(div).decode('utf-8')
             data['selftext'] = markdownify.markdownify(selftext_html)
