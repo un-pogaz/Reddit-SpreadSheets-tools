@@ -948,6 +948,7 @@ def read_source(source: str) -> list:
         data['domain'] = post.attrib['domain']
         data['subreddit_name_prefixed'] = post.attrib['subreddit-prefixed-name']
         data['url'] = post.attrib['content-href']
+        data['url_overridden_by_dest'] = post.attrib['content-href']
         data['permalink'] = post.attrib['permalink']
         data['author'] = post.attrib['author']
         data['title'] = post.attrib['post-title']
